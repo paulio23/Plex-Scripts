@@ -20,6 +20,16 @@ import sys
 import tempfile
 from pathlib import Path
 
+# ---------------------------------------------------------------------------
+# Configuration
+# ---------------------------------------------------------------------------
+
+# Set to True  -> keep the original as "<name>.mkv.bak" next to the output
+# Set to False -> overwrite the original without keeping a backup
+KEEP_BACKUP = False
+
+# ---------------------------------------------------------------------------
+
 
 def die(msg: str) -> None:
     print(f"Error: {msg}", file=sys.stderr)
@@ -138,14 +148,18 @@ def main() -> None:
                 detail = (r.stdout + "\n" + r.stderr).strip()
                 die(f"remux failed for '{f.name}' (exit code {r.returncode}):\n{detail}")
 
-            backup = f.with_suffix(".mkv.bak")
-            shutil.move(str(f), backup)
-            shutil.move(str(out), f)
-            print(f"{f.name}: removed {len(tids)} '{target}' track(s). "
-                  f"(backup kept as {backup.name})")
+            if KEEP_BACKUP:
+                backup = f.with_suffix(".mkv.bak")
+                shutil.move(str(f), backup)
+                shutil.move(str(out), f)
+                print(f"{f.name}: removed {len(tids)} '{target}' track(s). "
+                      f"(backup kept as {backup.name})")
+            else:
+                shutil.move(str(out), f)
+                print(f"{f.name}: removed {len(tids)} '{target}' track(s). "
+                      f"(original overwritten, no backup)")
 
-    print("\nDone. Backups are kept as *.mkv.bak — delete them once you've "
-          "verified the results.")
+    print("\nDone.")
 
 
 if __name__ == "__main__":
