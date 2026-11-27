@@ -1,0 +1,11 @@
+It defaults to 192.168.1.142:32400. You can change that with --host and --port, add --https if needed, and add --csv shows.csv to save the results as well.
+
+How it works:
+
+Plex's per-show watch counts only reflect the account whose token you use. So the script reads the server-wide play history, which covers every user, and treats a show as watched if any account has played an episode.
+It lists the TV shows with no plays at all, sorted by date added with the oldest first. For each it prints the date added, days on the server, episode count, library and title.
+
+Notes:
+
+You need the server owner's (admin) token for the history call to include all users. To find it, open any item in the Plex web app, choose Get Info, then View XML, and copy the X-Plex-Token value from the URL.
+It only sees plays that are still in Plex's history. If you've cleared the history or a show was watched through another service, it may be listed as unwatched.
