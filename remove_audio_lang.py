@@ -6,9 +6,11 @@ Usage:
     ./remove_audio_lang.py file1.mkv file2.mkv ...
 
 Requires: mkvmerge (from MKVToolNix) in PATH.
+Optional: ffprobe (from FFmpeg) in PATH -- enables per-track size display.
 
 The script lists all distinct audio-track languages found in the given
-files, lets you pick one by number, then remuxes every file without the
+files (with approximate track sizes in MB when ffprobe is available),
+lets you pick one by number, then remuxes every file without the
 tracks of that language (video, subtitles, chapters, attachments are
 kept untouched — no re-encoding).
 """
@@ -60,14 +62,56 @@ def audio_tracks(info: dict) -> list[dict]:
     return [t for t in info.get("tracks", []) if t.get("type") == "audio"]
 
 
-def track_label(t: dict, idx: int) -> str:
+def track_sizes_bytes(file: Path) -> dict[int, int]:
+    """
+    Approximate per-audio-track size in bytes, keyed by the ordinal
+    position of the audio track (matching the order audio_tracks()
+    returns them from mkvmerge). Returns {} if ffprobe is unavailable
+    or fails; the caller then just omits sizes.
+    """
+    if shutil.which("ffprobe") is None:
+        return {}
+
+    result = subprocess.run(
+        ["ffprobe", "-v", "error", "-select_streams", "a",
+         "-show_entries", "packet=stream_index,size",
+         "-of", "csv=p=0", str(file)],
+        capture_output=True, text=True,
+    )
+    if result.returncode != 0:
+        return {}
+
+    totals: dict[int, int] = {}
+    for line in result.stdout.splitlines():
+        parts = line.strip().split(",")
+        if len(parts) != 2:
+            continue
+        try:
+            stream_idx, size = int(parts[0]), int(parts[1])
+        except ValueError:
+            continue
+        totals[stream_idx] = totals.get(stream_idx, 0) + size
+
+    # Map ffprobe audio stream index -> ordinal position among audio tracks.
+    return {ordinal: totals[stream_idx]
+            for ordinal, stream_idx in enumerate(sorted(totals))}
+
+
+def fmt_mb(num_bytes: int) -> str:
+    return f"{num_bytes / (1024 * 1024):.1f} MB"
+
+
+def track_label(t: dict, size: int | None) -> str:
     props = t.get("properties", {})
     lang = props.get("language") or props.get("language_ietf") or "und"
     name = props.get("track_name", "")
     codec = t.get("codec", "?")
     tid = t.get("id")
     extra = f" ({name})" if name else ""
-    return f"{lang:<8} track #{tid}: {codec}{extra}"
+    label = f"{lang:<8} track #{tid}: {codec}{extra}"
+    if size is not None:
+        label += f" [{fmt_mb(size)}]"
+    return label
 
 
 def main() -> None:
@@ -85,6 +129,9 @@ def main() -> None:
             die(f"'{f.name}' is not an .mkv file")
         infos[f] = probe(f)
 
+    sizes = {f: track_sizes_bytes(f) for f in files}
+    have_sizes = any(bool(sizes[f]) for f in files)
+
     # Build the list of distinct languages across all files.
     langs = []          # ordered, unique
     for f, info in infos.items():
@@ -99,15 +146,28 @@ def main() -> None:
 
     print("\nAudio languages found:")
     for i, lang in enumerate(langs, start=1):
+        total = 0
+        have_all = True
         details = []
         for f, info in infos.items():
-            for t in audio_tracks(info):
+            f_sizes = sizes.get(f, {})
+            for ord_, t in enumerate(audio_tracks(info)):
                 props = t.get("properties", {})
                 l = props.get("language") or props.get("language_ietf") or "und"
                 if l == lang:
-                    details.append(track_label(t, i))
+                    size = f_sizes.get(ord_)
+                    if size is None:
+                        have_all = False
+                    else:
+                        total += size
+                    details.append((f, t, size))
                     break  # just show the first per file
-        print(f"  {i}) {lang}  — e.g. {details[0]}")
+        if not have_sizes:
+            print(f"  {i}) {lang}  — e.g. {track_label(details[0][1], None)} "
+                  "(install ffprobe for track sizes)")
+            continue
+        size_note = f"  — total ≈ {fmt_mb(total)}" if (details and have_all) else ""
+        print(f"  {i}) {lang}  — e.g. {track_label(details[0][1], details[0][2])}{size_note}")
 
     try:
         choice = int(input("\nEnter the number of the language to REMOVE: ").strip())
@@ -120,16 +180,21 @@ def main() -> None:
     print(f"\nRemoving all '{target}' audio tracks...\n")
 
     for f, info in infos.items():
-        tids = [
-            t["id"]
-            for t in audio_tracks(info)
+        f_sizes = sizes.get(f, {})
+        matched = [
+            (ord_, t)
+            for ord_, t in enumerate(audio_tracks(info))
             if (t.get("properties", {}).get("language")
                 or t.get("properties", {}).get("language_ietf")
                 or "und") == target
         ]
+        tids = [t["id"] for _, t in matched]
         if not tids:
             print(f"{f.name}: no '{target}' track, skipping.")
             continue
+
+        freed = sum(f_sizes.get(o, 0) for o, _ in matched)
+        freed_note = f", freed ≈ {fmt_mb(freed)}" if f_sizes else ""
 
         # --audio-tracks takes ONE comma-separated list; '!' prefixes each
         # track id to exclude it. e.g. --audio-tracks '!2,!5'
@@ -152,12 +217,12 @@ def main() -> None:
                 backup = f.with_suffix(".mkv.bak")
                 shutil.move(str(f), backup)
                 shutil.move(str(out), f)
-                print(f"{f.name}: removed {len(tids)} '{target}' track(s). "
-                      f"(backup kept as {backup.name})")
+                print(f"{f.name}: removed {len(tids)} '{target}' track(s)"
+                      f"{freed_note}. (backup kept as {backup.name})")
             else:
                 shutil.move(str(out), f)
-                print(f"{f.name}: removed {len(tids)} '{target}' track(s). "
-                      f"(original overwritten, no backup)")
+                print(f"{f.name}: removed {len(tids)} '{target}' track(s)"
+                      f"{freed_note}. (original overwritten, no backup)")
 
     print("\nDone.")
 
