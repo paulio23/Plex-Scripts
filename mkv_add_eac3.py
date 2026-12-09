@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Written by Paul Kaloudis
 """
 mkv_add_eac3.py — For each MKV file passed as an argument:
   - Checks that there is exactly one audio track

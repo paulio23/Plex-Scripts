@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Written by Paul Kaloudis
 """
 Media Scanner - Find media files with dual audio tracks
 Scans Plex, Tautulli, or direct library mounts to identify media with 2+ audio tracks.

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Written by Paul Kaloudis
 """
 Set audio tracks to English if they have no language set or are undetermined.
 Usage: ./set_english_audio.py file1.mkv [file2.mkv ...]

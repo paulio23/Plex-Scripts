@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Written by Paul Kaloudis
 """
 Convert WMV files to MKV format, preserving all tracks and headers.
 Removes original WMV file after successful conversion.

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Written by Paul Kaloudis
 """
 Plex Database Editor - GUI Version 2.1 Fixed
 Clean interface with human-readable dates and configurable paths

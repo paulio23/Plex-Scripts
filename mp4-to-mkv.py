@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Written by Paul Kaloudis
 """
 Convert MP4 files to MKV format, preserving all tracks.
 Removes original MP4 file after successful conversion.

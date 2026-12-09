@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Written by Paul Kaloudis
 """
 List TV shows on a Plex server that no user has ever watched,
 sorted by how long ago they were added (oldest first).
