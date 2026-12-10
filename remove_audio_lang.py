@@ -21,6 +21,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import os
 from pathlib import Path
 
 # ---------------------------------------------------------------------------
@@ -61,6 +62,15 @@ def probe(file: Path) -> dict:
 
 def audio_tracks(info: dict) -> list[dict]:
     return [t for t in info.get("tracks", []) if t.get("type") == "audio"]
+
+
+def subtitle_tracks(info: dict) -> list[dict]:
+    return [t for t in info.get("tracks", []) if t.get("type") == "subtitles"]
+
+
+def track_lang(t: dict) -> str:
+    props = t.get("properties", {})
+    return props.get("language") or props.get("language_ietf") or "und"
 
 
 def track_sizes_bytes(file: Path) -> dict[int, int]:
@@ -194,36 +204,62 @@ def main() -> None:
             print(f"{f.name}: no '{target}' track, skipping.")
             continue
 
+        if len(tids) == len(audio_tracks(info)):
+            print(f"{f.name}: all audio tracks are '{target}', skipping "
+                  "(removing them would leave no audio).")
+            continue
+
+        # Forced subtitle tracks in the language being removed -> un-force them.
+        unforce = [
+            t["id"] for t in subtitle_tracks(info)
+            if track_lang(t) == target
+            and t.get("properties", {}).get("forced_track")
+        ]
+
+
         freed = sum(f_sizes.get(o, 0) for o, _ in matched)
         freed_note = f", freed ≈ {fmt_mb(freed)}" if f_sizes else ""
 
-        # --audio-tracks takes ONE comma-separated list; '!' prefixes each
-        # track id to exclude it. e.g. --audio-tracks '!2,!5'
-        negations = ",".join(f"!{tid}" for tid in tids)
+        # --audio-tracks takes ONE comma-separated list; a single leading '!'
+        # negates the whole list. e.g. --audio-tracks '!2,5'
+        negations = "!" + ",".join(str(tid) for tid in tids)
         with tempfile.TemporaryDirectory(dir=f.parent) as tmp:
             out = Path(tmp) / (f.stem + ".removed.mkv")
             cmd = [
                 "mkvmerge",
                 "-o", str(out),
                 "--audio-tracks", negations,
-                str(f),
             ]
+            for sid in unforce:
+                cmd += ["--forced-display-flag", f"{sid}:0"]
+            cmd.append(str(f))
 
             r = subprocess.run(cmd, capture_output=True, text=True)
             if r.returncode not in (0, 1):   # 1 = warnings, still OK
                 detail = (r.stdout + "\n" + r.stderr).strip()
                 die(f"remux failed for '{f.name}' (exit code {r.returncode}):\n{detail}")
 
+            # Match the original's permissions, and its group if we're allowed to.
+            st = f.stat()
+            os.chmod(out, 0o666)
+            try:
+                os.chown(out, -1, st.st_gid)
+            except PermissionError:
+                pass
+
+            unforce_note = (f", un-forced {len(unforce)} subtitle track(s)"
+                            if unforce else "")
+
             if KEEP_BACKUP:
                 backup = f.with_suffix(".mkv.bak")
                 shutil.move(str(f), backup)
                 shutil.move(str(out), f)
                 print(f"{f.name}: removed {len(tids)} '{target}' track(s)"
-                      f"{freed_note}. (backup kept as {backup.name})")
+                      f"{freed_note}{unforce_note}. (backup kept as {backup.name})")
             else:
                 shutil.move(str(out), f)
                 print(f"{f.name}: removed {len(tids)} '{target}' track(s)"
-                      f"{freed_note}. (original overwritten, no backup)")
+                      f"{freed_note}{unforce_note}. (original overwritten, no backup)")
 
     print("\nDone.")
 
