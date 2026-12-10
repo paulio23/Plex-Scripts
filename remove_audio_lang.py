@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Written by Paul Kaloudis
+# Written by Paul Kaloudis, 2026
 """
 Remove an audio language track from MKV files.
 
