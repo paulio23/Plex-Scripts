@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 # Written by Paul Kaloudis
 """
-Made by Paul Kaloudis
 
 List MKV files that contain audio tracks with undetermined or missing language.
 Usage: ./list_undetermined_audio.py file1.mkv [file2.mkv ...]
