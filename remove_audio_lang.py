@@ -10,10 +10,10 @@ Requires: mkvmerge (from MKVToolNix) in PATH.
 Optional: ffprobe (from FFmpeg) in PATH -- enables per-track size display.
 
 The script lists all distinct audio-track languages found in the given
-files (with approximate track sizes in MB when ffprobe is available),
-lets you pick one by number, then remuxes every file without the
-tracks of that language (video, subtitles, chapters, attachments are
-kept untouched — no re-encoding).
+files (with approximate track sizes in MB when ffprobe is available and
+MEASURE_TRACK_SIZES is True), lets you pick one by number, then remuxes
+every file without the tracks of that language (video, subtitles,
+chapters, attachments are kept untouched — no re-encoding).
 """
 
 import json
@@ -31,6 +31,12 @@ from pathlib import Path
 # Set to True  -> keep the original as "<name>.mkv.bak" next to the output
 # Set to False -> overwrite the original without keeping a backup
 KEEP_BACKUP = False
+
+# Measure the size of each audio track with ffprobe before showing the
+# language menu. This walks every audio packet in each file, which can be
+# very slow on large/long files. Set to False to skip it (sizes are then
+# simply not shown; removing tracks works exactly the same).
+MEASURE_TRACK_SIZES = False
 
 # ---------------------------------------------------------------------------
 
@@ -121,7 +127,7 @@ def track_label(t: dict, size: int | None) -> str:
     extra = f" ({name})" if name else ""
     label = f"{lang:<8} track #{tid}: {codec}{extra}"
     if size is not None:
-        label += f" [{fmt_mb(size)}]"
+        label += f" [{fmt_mb(size)]"
     return label
 
 
@@ -140,8 +146,9 @@ def main() -> None:
             die(f"'{f.name}' is not an .mkv file")
         infos[f] = probe(f)
 
-    sizes = {f: track_sizes_bytes(f) for f in files}
-    have_sizes = any(bool(sizes[f]) for f in files)
+    sizes = {f: track_sizes_bytes(f) for f in files} if MEASURE_TRACK_SIZES \
+        else {f: {} for f in files}
+    have_sizes = MEASURE_TRACK_SIZES and any(bool(sizes[f]) for f in files)
 
     # Build the list of distinct languages across all files.
     langs = []          # ordered, unique
@@ -174,8 +181,10 @@ def main() -> None:
                     details.append((f, t, size))
                     break  # just show the first per file
         if not have_sizes:
+            hint = "(MEASURE_TRACK_SIZES is False)" if not MEASURE_TRACK_SIZES \
+                else "(install ffprobe for track sizes)"
             print(f"  {i}) {lang}  — e.g. {track_label(details[0][1], None)} "
-                  "(install ffprobe for track sizes)")
+                  f"{hint}")
             continue
         size_note = f"  — total ≈ {fmt_mb(total)}" if (details and have_all) else ""
         print(f"  {i}) {lang}  — e.g. {track_label(details[0][1], details[0][2])}{size_note}")
