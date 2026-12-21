@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Written by Paul Kaloudis, 2026
 """
-Remove an audio language track from MKV files.
+Remove audio language track(s) from MKV files.
 
 Usage:
     ./remove_audio_lang.py file1.mkv file2.mkv ...
@@ -11,9 +11,10 @@ Optional: ffprobe (from FFmpeg) in PATH -- enables per-track size display.
 
 The script lists all distinct audio-track languages found in the given
 files (with approximate track sizes in MB when ffprobe is available and
-MEASURE_TRACK_SIZES is True), lets you pick one by number, then remuxes
-every file without the tracks of that language (video, subtitles,
-chapters, attachments are kept untouched — no re-encoding).
+MEASURE_TRACK_SIZES is True), lets you pick one or more by number (e.g.
+"3" or "1,4,6"), then remuxes every file without the tracks of those
+languages (video, subtitles, chapters, attachments are kept untouched —
+no re-encoding).
 """
 
 import json
@@ -189,15 +190,24 @@ def main() -> None:
         size_note = f"  — total ≈ {fmt_mb(total)}" if (details and have_all) else ""
         print(f"  {i}) {lang}  — e.g. {track_label(details[0][1], details[0][2])}{size_note}")
 
+    raw = input("\nEnter the number(s) of the language(s) to REMOVE "
+                "(e.g. 3 or 1,4,6): ").strip()
     try:
-        choice = int(input("\nEnter the number of the language to REMOVE: ").strip())
+        picks = [int(p) for p in raw.replace(" ", "").split(",") if p]
     except ValueError:
         die("that is not a number")
-    if not 1 <= choice <= len(langs):
-        die(f"number must be between 1 and {len(langs)}")
-    target = langs[choice - 1]
+    if not picks:
+        die("no language numbers given")
+    bad = [p for p in picks if not 1 <= p <= len(langs)]
+    if bad:
+        die(f"number(s) {', '.join(str(b) for b in bad)} out of range "
+            f"(must be 1-{len(langs)})")
 
-    print(f"\nRemoving all '{target}' audio tracks...\n")
+    # Ordered, unique list of selected languages.
+    targets = list(dict.fromkeys(langs[p - 1] for p in picks))
+    targets_desc = ", ".join(f"'{t}'" for t in targets)
+
+    print(f"\nRemoving all {targets_desc} audio tracks...\n")
 
     for f, info in infos.items():
         f_sizes = sizes.get(f, {})
@@ -206,22 +216,22 @@ def main() -> None:
             for ord_, t in enumerate(audio_tracks(info))
             if (t.get("properties", {}).get("language")
                 or t.get("properties", {}).get("language_ietf")
-                or "und") == target
+                or "und") in targets
         ]
         tids = [t["id"] for _, t in matched]
         if not tids:
-            print(f"{f.name}: no '{target}' track, skipping.")
+            print(f"{f.name}: no {targets_desc} track, skipping.")
             continue
 
         if len(tids) == len(audio_tracks(info)):
-            print(f"{f.name}: all audio tracks are '{target}', skipping "
+            print(f"{f.name}: all audio tracks are {targets_desc}, skipping "
                   "(removing them would leave no audio).")
             continue
 
-        # Forced subtitle tracks in the language being removed -> un-force them.
+        # Forced subtitle tracks in the languages being removed -> un-force them.
         unforce = [
             t["id"] for t in subtitle_tracks(info)
-            if track_lang(t) == target
+            if track_lang(t) in targets
             and t.get("properties", {}).get("forced_track")
         ]
 
@@ -263,11 +273,13 @@ def main() -> None:
                 backup = f.with_suffix(".mkv.bak")
                 shutil.move(str(f), backup)
                 shutil.move(str(out), f)
-                print(f"{f.name}: removed {len(tids)} '{target}' track(s)"
+                print(f"{f.name}: removed {len(tids)} audio track(s) "
+                      f"({targets_desc})"
                       f"{freed_note}{unforce_note}. (backup kept as {backup.name})")
             else:
                 shutil.move(str(out), f)
-                print(f"{f.name}: removed {len(tids)} '{target}' track(s)"
+                print(f"{f.name}: removed {len(tids)} audio track(s) "
+                      f"({targets_desc})"
                       f"{freed_note}{unforce_note}. (original overwritten, no backup)")
 
     print("\nDone.")
