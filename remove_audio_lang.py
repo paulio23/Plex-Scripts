@@ -127,7 +127,7 @@ def track_label(t: dict, size: int | None) -> str:
     extra = f" ({name})" if name else ""
     label = f"{lang:<8} track #{tid}: {codec}{extra}"
     if size is not None:
-        label += f" [{fmt_mb(size)]"
+        label += f" [{fmt_mb(size)}]"
     return label
 
 
