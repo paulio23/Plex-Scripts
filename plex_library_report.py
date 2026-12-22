@@ -145,17 +145,28 @@ def summarise_media(media_list):
             info["video_codec"] = str(media.get("videoCodec") or "").upper()
         if not info["container"]:
             info["container"] = str(media.get("container") or "").upper()
-        try:
-            size = int(media.get("size") or 0)
-        except (TypeError, ValueError):
-            size = 0
-        if size:
-            info["size_gb"] = (info["size_gb"] or 0) + size / (1024 ** 3)
-        for part in media.get("Part", []) or []:
+        media_size = 0
+        parts = media.get("Part", []) or []
+        for part in parts:
+            try:
+                size = int(part.get("size") or 0)
+            except (TypeError, ValueError):
+                size = 0
+            if size:
+                media_size += size
             if not info["file"]:
                 info["file"] = os.path.basename(str(part.get("file") or ""))
             for stream in part.get("Stream", []) or []:
                 add_stream(info, stream)
+        if media_size:
+            info["size_gb"] = (info["size_gb"] or 0) + media_size / (1024 ** 3)
+        else:
+            try:
+                size = int(media.get("size") or 0)
+            except (TypeError, ValueError):
+                size = 0
+            if size:
+                info["size_gb"] = (info["size_gb"] or 0) + size / (1024 ** 3)
     return info
 
 
