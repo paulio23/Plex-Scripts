@@ -80,8 +80,8 @@ def check_file(input_file):
 
 def main():
     if len(sys.argv) < 2:
-        print("Usage: ./list_undetermined_audio.py file1.mkv [file2.mkv ...]", file=sys.stderr)
-        print("       ./list_undetermined_audio.py *.mkv", file=sys.stderr)
+        print("Usage: ./find_undetermined_audio_tracks.py file1.mkv [file2.mkv ...]", file=sys.stderr)
+        print("       ./find_undetermined_audio_tracks.py *.mkv", file=sys.stderr)
         sys.exit(1)
     
     input_files = sys.argv[1:]
