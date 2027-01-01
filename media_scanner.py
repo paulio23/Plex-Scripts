@@ -64,7 +64,7 @@ def scan_plex_api(base_url, library_id, audio_tracks):
                                 "audio_tracks": audio_track,
                             })
                     
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001
         print(f"Plex API error: {e}", file=sys.stderr)
     
     return results
@@ -108,7 +108,7 @@ def scan_tautulli_api(base_url, library_id, audio_tracks):
                                 "rating": meta.get("rating"),
                             })
                         
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001
         print(f"Tautulli API error: {e}", file=sys.stderr)
     
     return results

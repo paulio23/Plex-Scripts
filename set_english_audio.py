@@ -6,10 +6,10 @@ Usage: ./set_english_audio.py file1.mkv [file2.mkv ...]
        ./set_english_audio.py *.mkv
 """
 
-import sys
-import subprocess
 import json
 import os
+import subprocess
+import sys
 from pathlib import Path
 
 
@@ -95,7 +95,7 @@ def process_file(input_file):
         
         # If successful, replace original with temp file
         os.replace(temp_file, input_file)
-        print(f"  ✓ Success! Original file replaced")
+        print("  ✓ Success! Original file replaced")
         return True
         
     except subprocess.CalledProcessError as e:
@@ -104,7 +104,7 @@ def process_file(input_file):
         if temp_file.exists():
             temp_file.unlink()
         return False
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001
         print(f"  ✗ Error replacing file: {e}", file=sys.stderr)
         # Clean up temp file if it exists
         if temp_file.exists():
@@ -134,7 +134,7 @@ def main():
     
     # Print summary
     print(f"\n{'='*60}")
-    print(f"SUMMARY")
+    print("SUMMARY")
     print('='*60)
     print(f"Total files: {len(input_files)}")
     print(f"Successful: {success_count}")

@@ -11,11 +11,11 @@ Requirements: ffmpeg and ffprobe must be installed.
   sudo apt install ffmpeg
 """
 
-import sys
-import subprocess
 import json
 import os
 import shutil
+import subprocess
+import sys
 
 
 def probe_audio_tracks(filepath: str) -> list[dict]:
@@ -28,7 +28,7 @@ def probe_audio_tracks(filepath: str) -> list[dict]:
         "-select_streams", "a",
         filepath,
     ]
-    result = subprocess.run(cmd, capture_output=True, text=True)
+    result = subprocess.run(cmd, capture_output=True, text=True, check=False)
     if result.returncode != 0:
         raise RuntimeError(f"ffprobe failed: {result.stderr.strip()}")
     data = json.loads(result.stdout)
@@ -48,11 +48,11 @@ def process_file(filepath: str) -> None:
     print(f"Processing: {filepath}")
 
     if not os.path.isfile(filepath):
-        print(f"  SKIP — file not found.")
+        print("  SKIP — file not found.")
         return
 
     if not filepath.lower().endswith(".mkv"):
-        print(f"  SKIP — not an MKV file.")
+        print("  SKIP — not an MKV file.")
         return
 
     # --- Probe audio tracks ---
@@ -122,7 +122,7 @@ def process_file(filepath: str) -> None:
         output_path,
     ]
 
-    result = subprocess.run(cmd, capture_output=True, text=True)
+    result = subprocess.run(cmd, capture_output=True, text=True, check=False)
 
     if result.returncode != 0:
         print(f"  ERROR — ffmpeg failed:\n{result.stderr[-2000:]}")

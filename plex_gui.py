@@ -6,15 +6,15 @@ Clean interface with human-readable dates and configurable paths
 Fixed double-click editing and window grab issues
 """
 
-import tkinter as tk
-from tkinter import ttk, messagebox, filedialog
-import subprocess
-import os
-import sys
-from datetime import datetime, timedelta
-import shutil
 import json
-from pathlib import Path
+import os
+import shutil
+import subprocess
+import sys
+import tkinter as tk
+from datetime import datetime, timedelta
+from tkinter import filedialog, messagebox, ttk
+
 
 class PlexDatabaseEditor:
     def __init__(self, root):
@@ -59,7 +59,7 @@ class PlexDatabaseEditor:
                     self.plex_sqlite = config.get("plex_sqlite", default_config["plex_sqlite"])
                     self.db_path = config.get("db_path", default_config["db_path"])
                     self.date_format = config.get("date_format", default_config["date_format"])
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001
                 print(f"Error loading config: {e}")
                 self.plex_sqlite = default_config["plex_sqlite"]
                 self.db_path = default_config["db_path"]
@@ -80,7 +80,7 @@ class PlexDatabaseEditor:
             with open(self.config_file, 'w') as f:
                 json.dump(config, f, indent=2)
             return True
-        except Exception as e:
+        except OSError as e:
             messagebox.showerror("Config Error", f"Failed to save config: {e}")
             return False
     
@@ -88,9 +88,7 @@ class PlexDatabaseEditor:
         """Check if configured paths exist"""
         if not os.path.exists(self.plex_sqlite):
             return False
-        if not os.path.exists(self.db_path):
-            return False
-        return True
+        return os.path.exists(self.db_path)
     
     def setup_ui(self):
         """Create the user interface"""
@@ -222,7 +220,7 @@ class PlexDatabaseEditor:
     def execute_sql(self, query):
         """Execute SQL using Plex SQLite"""
         try:
-            print(f"\n=== Executing SQL ===")
+            print("\n=== Executing SQL ===")
             print(f"Command: {self.plex_sqlite}")
             print(f"Database: {self.db_path}")
             print(f"Query: {query}")
@@ -237,11 +235,11 @@ class PlexDatabaseEditor:
             print(f"Return code: {result.returncode}")
             print(f"Stdout: '{result.stdout}'")
             print(f"Stderr: '{result.stderr}'")
-            print(f"=== End SQL ===\n")
+            print("=== End SQL ===\n")
             
             return result.stdout
         except subprocess.CalledProcessError as e:
-            print(f"!!! SQL ERROR !!!")
+            print("!!! SQL ERROR !!!")
             print(f"Return code: {e.returncode}")
             print(f"Stderr: {e.stderr}")
             messagebox.showerror("SQL Error", f"Error executing query:\n{e.stderr}")
@@ -249,7 +247,7 @@ class PlexDatabaseEditor:
     
     def check_plex_status(self):
         """Check if Plex is running"""
-        result = subprocess.run(['pgrep', '-x', 'Plex Media Serv'], capture_output=True)
+        result = subprocess.run(['pgrep', '-x', 'Plex Media Serv'], capture_output=True, check=False)
         if result.returncode == 0:
             self.plex_status.config(text="WARNING: Plex is RUNNING", foreground="orange")
             return True
@@ -258,23 +256,39 @@ class PlexDatabaseEditor:
             return False
     
     def stop_plex(self):
-        """Stop Plex service"""
+        """Stop Plex service; return True if it stopped"""
         self.status_label.config(text="Stopping Plex...")
         try:
-            subprocess.run(['systemctl', 'stop', 'plexmediaserver'])
+            result = subprocess.run(['systemctl', 'stop', 'plexmediaserver'],
+                                    capture_output=True, text=True, check=False)
             self.check_plex_status()
+            if result.returncode != 0:
+                detail = result.stderr.strip() or f"systemctl exited with code {result.returncode}"
+                self.status_label.config(text="Failed to stop Plex")
+                messagebox.showerror("Error", f"Failed to stop Plex: {detail}")
+                return False
             self.status_label.config(text="Plex stopped")
-        except Exception as e:
+            return True
+        except OSError as e:
+            self.status_label.config(text="Failed to stop Plex")
             messagebox.showerror("Error", f"Failed to stop Plex: {e}")
+            return False
     
     def start_plex(self):
         """Start Plex service"""
         self.status_label.config(text="Starting Plex...")
         try:
-            subprocess.run(['systemctl', 'start', 'plexmediaserver'])
+            result = subprocess.run(['systemctl', 'start', 'plexmediaserver'],
+                                    capture_output=True, text=True, check=False)
             self.check_plex_status()
+            if result.returncode != 0:
+                detail = result.stderr.strip() or f"systemctl exited with code {result.returncode}"
+                self.status_label.config(text="Failed to start Plex")
+                messagebox.showerror("Error", f"Failed to start Plex: {detail}")
+                return
             self.status_label.config(text="Plex started")
-        except Exception as e:
+        except OSError as e:
+            self.status_label.config(text="Failed to start Plex")
             messagebox.showerror("Error", f"Failed to start Plex: {e}")
     
     def create_backup(self):
@@ -287,7 +301,7 @@ class PlexDatabaseEditor:
             shutil.copy2(self.db_path, backup_path)
             messagebox.showinfo("Backup Created", f"Backup saved to:\n{backup_path}")
             self.status_label.config(text=f"Backup created: {os.path.basename(backup_path)}")
-        except Exception as e:
+        except OSError as e:
             messagebox.showerror("Backup Error", f"Failed to create backup:\n{e}")
     
     def load_movies(self):
@@ -321,7 +335,7 @@ class PlexDatabaseEditor:
                         # Convert epoch to human-readable date
                         try:
                             date_str = datetime.fromtimestamp(epoch).strftime(self.date_format)
-                        except:
+                        except (ValueError, OverflowError, OSError):
                             date_str = 'Invalid Date'
                         
                         self.movies.append({
@@ -405,7 +419,7 @@ class PlexDatabaseEditor:
             # Create edit dialog
             self.create_edit_dialog(movie_id, title, current_date, current_epoch)
             
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             print(f"Error in edit_date: {e}")
             messagebox.showerror("Error", f"Failed to open edit dialog: {e}")
     
@@ -511,9 +525,12 @@ class PlexDatabaseEditor:
                     "The database may be locked.\n\n"
                     "Do you want to stop Plex and try the update?")
                 if response:
-                    self.stop_plex()
-                    status_msg.config(text="Plex stopped. Click SAVE CHANGES again.", foreground="green")
-                    result_label.config(text="Plex stopped. Click Save again to update.", foreground="blue")
+                    if self.stop_plex():
+                        status_msg.config(text="Plex stopped. Click SAVE CHANGES again.", foreground="green")
+                        result_label.config(text="Plex stopped. Click Save again to update.", foreground="blue")
+                    else:
+                        status_msg.config(text="ERROR: Could not stop Plex. No changes made.", foreground="red")
+                        result_label.config(text="Stop Plex manually, then click Save again.", foreground="orange")
                 return
             
             status_msg.config(text="Plex is stopped. Processing update...", foreground="blue")
@@ -524,7 +541,7 @@ class PlexDatabaseEditor:
                 new_datetime = datetime.strptime(new_date_str, self.date_format)
                 new_epoch = int(new_datetime.timestamp())
                 
-                print(f"\n=== UPDATE DEBUG ===")
+                print("\n=== UPDATE DEBUG ===")
                 print(f"Movie ID: {movie_id}")
                 print(f"Title: {title}")
                 print(f"Old epoch: {current_epoch}")
@@ -569,12 +586,12 @@ class PlexDatabaseEditor:
                     print("ERROR: Update failed - execute_sql returned None")
                     
             except ValueError as e:
-                status_msg.config(text=f"ERROR: Invalid date format!", foreground="red")
+                status_msg.config(text="ERROR: Invalid date format!", foreground="red")
                 result_label.config(text=f"ERROR: Invalid date format. Use: {self.date_format}", foreground="red")
                 print(f"ValueError: {e}")
-            except Exception as e:
-                status_msg.config(text=f"ERROR: {str(e)}", foreground="red")
-                result_label.config(text=f"ERROR: {str(e)}", foreground="red")
+            except Exception as e:  # noqa: BLE001
+                status_msg.config(text=f"ERROR: {e!s}", foreground="red")
+                result_label.config(text=f"ERROR: {e!s}", foreground="red")
                 print(f"Exception: {e}")
         
         # Buttons - make them VERY prominent with lots of spacing
@@ -821,7 +838,7 @@ if __name__ == "__main__":
         root = tk.Tk()
         app = PlexDatabaseEditor(root)
         root.mainloop()
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001
         print(f"Error starting GUI: {e}")
         print("\nMake sure you have tkinter installed:")
         print("  sudo apt-get install python3-tk")

@@ -18,11 +18,11 @@ no re-encoding).
 """
 
 import json
+import os
 import shutil
 import subprocess
 import sys
 import tempfile
-import os
 from pathlib import Path
 
 # ---------------------------------------------------------------------------
@@ -57,7 +57,7 @@ def probe(file: Path) -> dict:
     """Return parsed JSON from mkvmerge -J."""
     result = subprocess.run(
         ["mkvmerge", "-J", str(file)],
-        capture_output=True, text=True,
+        capture_output=True, text=True, check=False,
     )
     if result.returncode != 0:
         die(f"mkvmerge failed to read '{file.name}':\n{result.stderr.strip()}")
@@ -94,7 +94,7 @@ def track_sizes_bytes(file: Path) -> dict[int, int]:
         ["ffprobe", "-v", "error", "-select_streams", "a",
          "-show_entries", "packet=stream_index,size",
          "-of", "csv=p=0", str(file)],
-        capture_output=True, text=True,
+        capture_output=True, text=True, check=False,
     )
     if result.returncode != 0:
         return {}
@@ -253,7 +253,7 @@ def main() -> None:
                 cmd += ["--forced-display-flag", f"{sid}:0"]
             cmd.append(str(f))
 
-            r = subprocess.run(cmd, capture_output=True, text=True)
+            r = subprocess.run(cmd, capture_output=True, text=True, check=False)
             if r.returncode not in (0, 1):   # 1 = warnings, still OK
                 detail = (r.stdout + "\n" + r.stderr).strip()
                 die(f"remux failed for '{f.name}' (exit code {r.returncode}):\n{detail}")

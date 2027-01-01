@@ -105,7 +105,7 @@ def ffprobe_original_flags(path: Path) -> list[bool] | None:
     proc = subprocess.run(
         [exe, "-v", "error", "-print_format", "json", "-show_streams",
          "-select_streams", "a", str(path)],
-        capture_output=True, text=True,
+        capture_output=True, text=True, check=False,
     )
     if proc.returncode != 0:
         return None
@@ -119,7 +119,7 @@ def ffprobe_original_flags(path: Path) -> list[bool] | None:
 def probe(mkvmerge: str, path: Path) -> list[dict]:
     """Return the audio tracks of *path* (with their file-wide track numbers)."""
     proc = subprocess.run(
-        [mkvmerge, "-J", str(path)], capture_output=True, text=True
+        [mkvmerge, "-J", str(path)], capture_output=True, text=True, check=False
     )
     # mkvmerge exits 0 (clean) or 1 (warnings); both still print valid JSON
     if proc.returncode not in (0, 1):
@@ -343,13 +343,20 @@ def process_file(mkvmerge: str, mkvpropedit: str, path: Path, args) -> int:
             print("  skipped.")
             return 0
 
-    result = subprocess.run(cmd, capture_output=True, text=True)
-    if result.returncode != 0:
+    result = subprocess.run(cmd, capture_output=True, text=True, check=False)
+    # mkvpropedit writes its warnings and errors to stdout
+    detail = (result.stdout + "\n" + result.stderr).strip()
+    # exit 1 means the changes were applied, but with warnings
+    if result.returncode not in (0, 1):
         print(f"  [error] mkvpropedit failed (exit {result.returncode}):", file=sys.stderr)
-        if result.stderr.strip():
-            print("  " + result.stderr.strip(), file=sys.stderr)
-            return 1
+        if detail:
+            print("  " + detail, file=sys.stderr)
+        return 1
 
+    if result.returncode == 1:
+        print("  [warning] mkvpropedit reported warnings:", file=sys.stderr)
+        if detail:
+            print("  " + detail, file=sys.stderr)
     print("  updated.")
     return 0
 

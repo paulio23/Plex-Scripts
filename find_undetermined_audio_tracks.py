@@ -7,10 +7,10 @@ Usage: ./list_undetermined_audio.py file1.mkv [file2.mkv ...]
        ./list_undetermined_audio.py *.mkv
 """
 
-import sys
-import subprocess
 import json
 import os
+import subprocess
+import sys
 
 
 def get_track_info(mkv_file):
@@ -111,13 +111,13 @@ def main():
                 print(f"    - Track ID {track['id']}: {track['name']} ({track['codec']}) [language: {track['language']}]")
         
         print("\n" + "="*80)
-        print(f"\nSummary:")
+        print("\nSummary:")
         print(f"  Total files checked: {len(input_files)}")
         print(f"  Files with undetermined audio: {len(files_with_undetermined)}")
         print(f"  Files with proper audio language: {len(input_files) - len(files_with_undetermined)}")
         
         # Print simple list of filenames
-        print(f"\nFiles with undetermined audio tracks:")
+        print("\nFiles with undetermined audio tracks:")
         for item in files_with_undetermined:
             print(f"  {item['file']}")
 

@@ -38,7 +38,7 @@ def probe_audio(path):
         "-of", "json",
         str(path),
     ]
-    res = subprocess.run(cmd, capture_output=True, text=True)
+    res = subprocess.run(cmd, capture_output=True, text=True, check=False)
     if res.returncode != 0:
         raise RuntimeError(res.stderr.strip() or "ffprobe failed")
     streams = json.loads(res.stdout).get("streams", [])
@@ -61,7 +61,6 @@ def find_candidates(audio):
     stereo_langs = {a["lang"] for a in audio
                     if a["codec"] == "aac" and a["channels"] == 2}
     cands = []
-    seen_langs = set()
     for a in audio:
         if a["codec"] == "aac" and a["channels"] in (6, 8):
             if a["lang"] in stereo_langs:
@@ -136,7 +135,7 @@ def process(path, args):
     print(f"\n=== {path}")
     try:
         audio = probe_audio(path)
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001
         print(f"  Error probing file: {e}")
         return
 
@@ -186,7 +185,7 @@ def process(path, args):
         return
 
     print("  Running ffmpeg...")
-    res = subprocess.run(cmd)
+    res = subprocess.run(cmd, check=False)
     if res.returncode != 0:
         print("  ffmpeg failed; original file left untouched.")
         if dst.exists():

@@ -243,7 +243,7 @@ def build_library(base, token, section, workers):
 # --------------------------------------------------------------------------- #
 
 def clean_sheet_name(name, used):
-    name = re.sub(r"[\[\]:*?/\\]", " ", name or "").strip(" ' ") or "Library"
+    name = re.sub(r"[\[\]:*?/\\]", " ", name or "").strip(" '") or "Library"
     name = name[:31]
     base_name = name
     n = 2

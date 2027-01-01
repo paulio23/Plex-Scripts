@@ -7,9 +7,9 @@ Usage: ./wmv_to_mkv.py file1.wmv [file2.wmv ...]
        ./wmv_to_mkv.py *.wmv
 """
 
-import sys
-import subprocess
 import os
+import subprocess
+import sys
 from pathlib import Path
 
 
@@ -63,9 +63,9 @@ def convert_file(input_file):
         try:
             os.remove(input_file)
             print(f"  ✓ Removed original file: {input_file}")
-        except Exception as e:
+        except OSError as e:
             print(f"  ⚠ Warning: Could not remove original file: {e}", file=sys.stderr)
-            print(f"  The converted MKV file was created successfully.")
+            print("  The converted MKV file was created successfully.")
         
         return True
         
@@ -80,7 +80,7 @@ def convert_file(input_file):
     except FileNotFoundError:
         print("Error: mkvmerge not found. Please install mkvtoolnix.", file=sys.stderr)
         sys.exit(1)
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001
         print(f"  ✗ Unexpected error: {e}", file=sys.stderr)
         # Clean up partial output file if it exists
         if output_file.exists():
@@ -111,7 +111,7 @@ def main():
     
     # Print summary
     print(f"\n{'='*60}")
-    print(f"SUMMARY")
+    print("SUMMARY")
     print('='*60)
     print(f"Total files: {len(input_files)}")
     print(f"Successful: {success_count}")
